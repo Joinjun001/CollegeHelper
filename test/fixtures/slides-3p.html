@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+@page { size: 960px 540px; margin: 0 }
+body { margin: 0; font-family: "Noto Sans CJK KR", sans-serif }
+section { width: 960px; height: 540px; box-sizing: border-box; padding: 40px; page-break-after: always; overflow: hidden }
+section:last-child { page-break-after: auto }
+h1 { font-size: 30px; margin: 0 0 20px } p { font-size: 20px; margin: 10px 0 }
+</style></head><body>
+<section><h1>Composition aggregation (컴포지션)</h1>
+<p>whole이 part의 라이프타임을 책임진다.</p>
+<p>part는 하나의 whole에만 속해야 한다. 그래서 whole 쪽 multiplicity는 1이다.</p>
+<p>Aggregation은 소유권이 없는 whole-part 관계이고 빈 다이아몬드로 표시한다.</p>
+<p>예: Sale - SalesLineItem, ProductCatalog - ProductDescription</p></section>
+<section><svg width="880" height="460" font-size="18" font-family="sans-serif">
+<rect x="40" y="180" width="200" height="80" fill="none" stroke="black"/><text x="100" y="225">Sale</text>
+<rect x="600" y="180" width="240" height="80" fill="none" stroke="black"/><text x="640" y="225">SalesLineItem</text>
+<line x1="240" y1="220" x2="600" y2="220" stroke="black"/><text x="250" y="210">1</text><text x="550" y="210">1..*</text></svg></section>
+<section><svg width="880" height="460"><rect x="60" y="40" width="760" height="380" fill="#999"/></svg></section>
+</body></html>
