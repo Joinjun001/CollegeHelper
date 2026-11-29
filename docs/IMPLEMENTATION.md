@@ -46,6 +46,52 @@
 
 모든 도구에는 `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`가 지정되어 있습니다. Canvas 설명, 공지와 강의자료 본문은 신뢰되지 않은 외부 콘텐츠로 취급합니다.
 
+위 강의자료 도구 3개는 홈서버 모드 기준입니다. 로컬 모드에서는 강의자료 도구가 아래로 바뀝니다. Canvas 조회 도구 7개는 같습니다.
+
+| 도구 (로컬 모드) | 입력 요약 | 반환 데이터 |
+|---|---|---|
+| `list_course_learning_resources` | 과목 ID, refresh | 강의자료 목록, 받기 상태, 쪽수, 그림 위주 쪽수. 30분 안에 받은 목록은 재사용 |
+| `get_learning_resource_pages` | 과목 ID, 자료 식별자, 시작·끝 쪽 | 쪽 번호가 붙은 텍스트(최대 10쪽)와 이어 읽을 쪽 |
+| `get_learning_resource_page_image` | 과목 ID, 자료 식별자, 쪽, DPI | 로컬 PDF에서 그린 단일 쪽 PNG |
+| `search_learning_resources` | 검색어, 과목 ID 목록 | 받아 둔 자료에서 찾은 자료·쪽·주변 문장 |
+| `sync_course_learning_resources` | 과목 ID | 받지 않은 PDF를 한꺼번에 받은 결과(한 번에 최대 20개) |
+
+## 로컬 모드 (개발 중)
+
+홈서버와 Docker 없이 사용자 컴퓨터에서 stdio MCP 서버로 실행합니다. 강의자료는 처음 한 번만 LMS에서 받고, 이후 읽기·이미지·검색은 로컬 파일로 처리합니다. 저장 형식은 [STORAGE.md](./STORAGE.md)를 따릅니다.
+
+필요한 것: Node.js 22 이상, poppler(`pdftotext`, `pdfinfo`, `pdftocairo`), Playwright Chromium(`npx playwright install chromium`).
+
+```bash
+npm ci
+npm run build
+npx playwright install chromium
+```
+
+Claude Desktop 설정 예시(`claude_desktop_config.json`). 토큰은 Canvas에서 직접 발급한 개인 액세스 토큰이며, 설정 파일은 본인만 읽을 수 있게 둡니다. 배포 단계에서 `.mcpb` 패키징과 OS 키체인 저장으로 바꿀 예정입니다.
+
+```json
+{
+  "mcpServers": {
+    "collegehelper": {
+      "command": "node",
+      "args": ["/절대경로/CollegeHelper/dist/src/stdio.js"],
+      "env": {
+        "CANVAS_BASE_URL": "https://<HY-ON 주소>",
+        "CANVAS_ACCESS_TOKEN": "<개인 액세스 토큰>"
+      }
+    }
+  }
+}
+```
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `COLLEGEHELPER_DATA_DIR` | OS 앱 데이터 폴더 | 강의자료 저장 위치 |
+| `COLLEGEHELPER_BROWSER_IDLE_MS` | `300000` (5분) | 마지막 사용 후 브라우저를 닫을 때까지의 시간 |
+
+개발 중에는 `.env`를 둔 채 `npm run dev:stdio`로 실행할 수 있습니다.
+
 ## 로컬 준비
 
 Node.js 22 이상이 필요합니다.
@@ -209,7 +255,10 @@ Canvas API 요청을 GET으로 고정했습니다. LTI 사이트가 요구하는
 - [x] ChatGPT 비공개 MCP 플러그인 연결
 - [x] LTI 강의자료 목록 및 PDF 원문 추출
 - [x] 재시작에도 유지되는 텍스트 캐시
+- [x] 로컬 모드: 원본 PDF·쪽별 텍스트 캐시, 쪽 단위 읽기, 검색, 과목 동기화, stdio 실행
+- [ ] 로컬 모드 실제 HY-ON 검증
 - [ ] 변경된 강의자료의 캐시 갱신 정책
+- [ ] `.mcpb`/플러그인 패키징과 키체인 토큰 저장
 - [ ] 예약 작업 기반 일일 학습 브리핑 고도화
 - [ ] PDF 외 문서 형식 지원 검토
 

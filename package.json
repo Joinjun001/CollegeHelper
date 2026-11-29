@@ -19,7 +19,9 @@
     "audit:module-item-browser": "node --env-file-if-exists=.env --import tsx scripts/audit-module-item-browser.ts",
     "smoke:mcp": "node --import tsx scripts/smoke-mcp.ts",
     "dev": "node --env-file-if-exists=.env --import tsx src/index.ts",
-    "start": "node --env-file-if-exists=.env dist/src/index.js"
+    "dev:stdio": "node --env-file-if-exists=.env --import tsx src/stdio.ts",
+    "start": "node --env-file-if-exists=.env dist/src/index.js",
+    "start:stdio": "node --env-file-if-exists=.env dist/src/stdio.js"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^2.0.4",

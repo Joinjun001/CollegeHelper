@@ -104,7 +104,8 @@ ChatGPT는 Secure MCP Tunnel을 통해 홈서버의 CollegeHelper를 호출합�
 
 ## 문서
 
-- [구현 및 실행 가이드](./docs/IMPLEMENTATION.md)
+- [구현 및 실행 가이드](./docs/IMPLEMENTATION.md) (홈서버 없이 실행하는 로컬 모드 포함, 개발 중)
+- [로컬 저장 구조](./docs/STORAGE.md)
 - [시스템 아키텍처](./docs/ARCHITECTURE.md)
 - [보안 설계](./docs/SECURITY.md)
 - [ChatGPT 플러그인 사용 흐름](./docs/CHATGPT_PLUGIN_UX.md)
