@@ -6,7 +6,7 @@ import { seoulDayRange, todayInSeoul } from "../canvas/service.js";
 import type { CanvasService } from "../canvas/service.js";
 import { FigureRegion } from "../learning/cache.js";
 import { LearningResourceError, type LearningResourceClient, type LearningResourcePageImage } from "../learning/client.js";
-import { fullscreenWidgetUri, legacyWidgetUri, pageImageWidgetHtml, pageImageWidgetUri } from "./page-image-widget.js";
+import { fullscreenWidgetUri, legacyWidgetUris, pageImageWidgetHtml, pageImageWidgetUri } from "./page-image-widget.js";
 
 const DateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식이어야 합니다.");
 const IdSchema = z.string().regex(/^\d+$/, "Canvas ID는 숫자 문자열이어야 합니다.");
@@ -26,7 +26,7 @@ const PageImageOutput = z.object({
 });
 
 export function createCollegeHelperMcpServer(service: CanvasService, learningResources?: LearningResourceClient): McpServer {
-  const server = new McpServer({ name: "CollegeHelper", version: "0.2.0" });
+  const server = new McpServer({ name: "CollegeHelper", version: "0.2.1" });
 
   server.registerTool("list_courses", {
     title: "수강 과목 조회",
@@ -93,11 +93,11 @@ export function createCollegeHelperMcpServer(service: CanvasService, learningRes
   }, async ({ courseId, assignmentId }) => toolCall(() => service.getAssignmentContext(courseId, assignmentId)));
 
   if (learningResources) {
-    for (const uri of [pageImageWidgetUri, fullscreenWidgetUri, legacyWidgetUri]) {
+    for (const uri of [pageImageWidgetUri, fullscreenWidgetUri, ...legacyWidgetUris]) {
       const fullscreen = uri === fullscreenWidgetUri;
       const title = fullscreen ? "강의자료 큰 화면 뷰어" : "강의자료 PDF 페이지 뷰어";
       const mimeType = "text/html;profile=mcp-app";
-      server.registerResource(title + (uri === legacyWidgetUri ? " (v2)" : ""), uri, { title, mimeType }, () => Promise.resolve({
+      server.registerResource(legacyWidgetUris.includes(uri) ? uri : title, uri, { title, mimeType }, () => Promise.resolve({
         contents: [{
           uri, mimeType, text: pageImageWidgetHtml(fullscreen),
           _meta: { ui: { prefersBorder: !fullscreen }, "openai/ui": { availableDisplayModes: fullscreen ? ["fullscreen"] : ["inline", "fullscreen"] } },
