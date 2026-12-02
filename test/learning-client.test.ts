@@ -118,4 +118,20 @@ describe("LearningResourceClient", () => {
     const client = new LearningResourceClient("http://worker:3200", 1_000, fetchImpl);
     await expect(client.list("999001")).rejects.toThrow();
   });
+
+  it("페이지 범위와 강제 갱신을 전달하고 그림·이전 캐시 안내를 반환한다", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      courseId: "999001", resourceLocator: "module-item:456", title: "합성 자료", pageCount: 4,
+      pages: [{ page: 2, text: "합성 텍스트", figure: true, hasFigurePreview: true, truncated: false }],
+      figurePages: [2], nextPage: null, stale: true, cachedAt: "2026-11-16T00:00:00Z", figureMethod: "pdfjs-box-cluster-v1",
+    }));
+    const client = new LearningResourceClient("http://worker:3200", 1_000, fetchImpl);
+    const result = await client.getPages("999001", "module-item:456", 2, 2, true);
+    expect(result).toMatchObject({ stale: true, figurePages: [2], untrustedContent: true });
+    expect(result["note"]).toContain("이전에 보관한 버전");
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "http://worker:3200/courses/999001/resources/pages?locator=module-item%3A456&firstPage=2&lastPage=2&refresh=true",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
 });

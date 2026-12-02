@@ -40,9 +40,11 @@
 | `get_course_modules` | 과목 ID | 학습 모듈과 공개 상태 |
 | `get_course_module_items` | 과목 ID, 모듈 ID | 모듈의 과제·외부 학습자료 항목 |
 | `get_assignment_context` | 과목 ID, 과제 ID | 과제 설명, 마감일과 제출 상태 |
-| `list_course_learning_resources` | 과목 ID | LTI 강의자료 목록과 캐시 상태 |
+| `list_course_learning_resources` | 과목 ID, refresh | LTI 강의자료 목록과 캐시 상태 |
 | `get_learning_resource_text` | 과목 ID, 자료 ID, 오프셋 | PDF에서 추출한 텍스트 구간 |
-| `get_learning_resource_page_image` | 과목 ID, 자료 식별자, 페이지, DPI | 원본 레이아웃을 유지한 단일 페이지 PNG |
+| `get_learning_resource_pages` | 과목 ID, 자료 식별자, 쪽 범위, refresh | 페이지별 텍스트, 그림이 있는 쪽, 다음 쪽 |
+| `get_learning_resource_page_image` | 과목 ID, 자료 식별자, 페이지, DPI, view | 원본 쪽 또는 그림 영역을 대화에 표시 |
+| `open_learning_resource_page_fullscreen` | 과목 ID, 자료 식별자, 페이지, DPI | 큰 화면용 원본 페이지 뷰어 |
 
 모든 도구에는 `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`가 지정되어 있습니다. Canvas 설명, 공지와 강의자료 본문은 신뢰되지 않은 외부 콘텐츠로 취급합니다.
 
@@ -104,30 +106,36 @@ HY-ON의 강의자료실과 일부 주차별 학습자료는 Canvas 기본 Files
 
 1. 강의자료실은 Canvas `tabs`와 `course_navigation` sessionless launch로 진입합니다.
 2. 주차별 자료는 모듈·모듈 항목 API에서 `ExternalTool` 항목을 찾고, 공식 `module_item` sessionless launch로 진입합니다.
-3. 격리된 Playwright 워커가 실제 `original.pdf` 응답이 확인된 자료만 통합 목록에 포함합니다.
+3. 격리된 Playwright 워커가 모듈 PDF를 판별합니다. 과목 목록은 기본 30분, PDF 판별은 7일 재사용합니다. 판별이 끝나지 않은 항목은 목록에 표시한 안내에 따라 새로고침할 수 있습니다.
 4. `resourceLocator`는 `course-resource:<id>`와 `module-item:<id>`를 구분하며, 기존 강의자료실 `resourceId` 호출도 유지합니다.
 5. 자료 요청 시 HY-CMS의 `original.pdf`를 임시로 수집합니다.
 6. MIME, 크기와 `%PDF-` 서명을 검증한 뒤 `pdftotext`로 텍스트를 추출합니다.
-7. 원본 PDF를 삭제하고 텍스트만 Docker 볼륨에 저장합니다.
-8. 다음 채팅과 컨테이너 재시작에서는 캐시된 텍스트를 반환합니다.
+7. 원본 PDF와 페이지 데이터를 먼저 기록한 뒤 메타데이터를 한 번에 교체합니다. 기존 텍스트 캐시는 그대로 읽으며, 해당 자료의 첫 페이지 또는 이미지 요청에서 새 캐시를 채웁니다.
+8. 강의자료실의 파일 ID가 목록에서 바뀌면 다음 읽기 때 갱신합니다. 모듈 자료는 `get_learning_resource_pages`의 `refresh`로 다시 받을 수 있습니다. 갱신에 실패하면 이전 버전임을 표시합니다.
 
-페이지 이미지 요청은 `pdftocairo`로 지정한 한 페이지만 PNG로 렌더링합니다. 원본 PDF와 임시 PNG는 응답 후 삭제하며, 렌더링 결과는 워커 메모리에 최대 24장·10분 동안만 보관합니다. 영구 볼륨에는 페이지 이미지를 저장하지 않습니다.
+페이지 이미지 요청은 `pdftocairo`로 로컬 PDF 한 페이지만 PNG로 렌더링합니다. 임시 PNG는 응답 후 삭제하며 렌더링 결과는 워커 메모리에 최대 24장·10분 동안만 보관합니다.
 
-페이지 이미지 도구는 표준 MCP 이미지 콘텐츠와 함께 `text/html;profile=mcp-app` UI 리소스를 연결합니다. ChatGPT는 이 뷰어를 대화 안에 렌더링하고, MCP Apps UI를 지원하지 않는 클라이언트도 이미지 콘텐츠를 직접 사용할 수 있습니다.
+뷰어는 `view: figure`에서 PDF.js가 찾은 그림 영역을 대화 폭에 맞춰 보여주고 원본 전체로 전환할 수 있습니다. 그림 영역이 없으면 전체 쪽을 보여줍니다. 큰 화면 도구는 전체 화면 표시를 호스트에 요청합니다. 표시 위치와 모드는 ChatGPT 클라이언트가 결정합니다.
 
-한 번에 반환하는 텍스트는 최대 20,000자이며 `offset`을 이용해 긴 문서를 이어서 읽습니다. 자세한 컴포넌트와 신뢰 경계는 [아키텍처 문서](./ARCHITECTURE.md)를 참고하세요.
+페이지 조회는 호출당 최대 10쪽·20,000자입니다. `nextPage`로 이어 읽거나 이전 도구의 `offset`으로 긴 원문을 읽을 수 있습니다.
+
+### 캐시 보관
+
+`learning-resource-cache` 볼륨의 새 PDF 및 페이지 데이터는 기본 2 GiB, 마지막 읽기 후 30일로 제한합니다. 워커가 학습자료 요청을 처리할 때 오래된 자료부터 정리합니다. `LEARNING_RESOURCE_PDF_CACHE_MAX_MIB`와 `LEARNING_RESOURCE_PDF_CACHE_RETENTION_DAYS`로 조정할 수 있습니다. 기존 텍스트 JSON은 하위 호환을 위해 보존됩니다.
+
+특정 강의자료 캐시를 수동 삭제할 때는 워커를 중지한 뒤 볼륨의 `course-<과목ID>/course-resource-<자료ID>/` 또는 `module-item-<항목ID>/` 디렉터리를 대상으로 지정합니다. 읽기 호환용 텍스트도 삭제하려면 같은 과목 폴더의 `resource-<자료ID>.json` 또는 `module-item-<항목ID>.json`을 함께 지정합니다. 강의자료 볼륨은 일반 백업 대상에서 제외를 권장합니다.
 
 ## Docker 실행
 
 로컬 `.env`를 준비한 뒤 서비스를 실행합니다.
 
 ```bash
-docker compose up -d --build college-helper
+docker compose up -d --build --wait college-helper learning-resource-worker
 curl http://127.0.0.1:3100/healthz
 npm run smoke:mcp
 ```
 
-`college-helper`와 `learning-resource-worker` 컨테이너는 읽기 전용 파일시스템과 `no-new-privileges`를 사용합니다. 강의자료 텍스트는 Git 저장소가 아닌 `learning-resource-cache` 볼륨에 저장됩니다.
+`college-helper`와 `learning-resource-worker` 컨테이너는 읽기 전용 파일시스템과 `no-new-privileges`를 사용합니다. 자료는 소스 폴더 밖의 `learning-resource-cache` 볼륨에 저장됩니다. 새 도구와 뷰어를 배포한 뒤 ChatGPT에서 기존 CollegeHelper 연결을 새로고침합니다.
 
 일회성 Canvas 감사는 별도 프로필로 실행합니다.
 
