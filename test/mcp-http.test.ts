@@ -137,7 +137,10 @@ describe("MCP server", () => {
 
     const tools = await client.listTools();
     const pageImageTool = tools.tools.find((tool) => tool.name === "get_learning_resource_page_image");
-    expect(pageImageTool?._meta).toMatchObject({ ui: { resourceUri: "ui://college-helper/pdf-page-image-v2.html" } });
+    expect(pageImageTool?._meta).toMatchObject({ ui: { resourceUri: "ui://college-helper/pdf-page-image-v3.html" } });
+    expect(tools.tools.find((tool) => tool.name === "open_learning_resource_page_fullscreen")?._meta).toMatchObject({
+      ui: { resourceUri: "ui://college-helper/pdf-page-fullscreen-v1.html" },
+    });
 
     const resource = await client.readResource({ uri: "ui://college-helper/pdf-page-image-v2.html" });
     expect(resource.contents[0]).toMatchObject({
@@ -146,5 +149,7 @@ describe("MCP server", () => {
     });
     const widgetContent = resource.contents[0];
     expect(widgetContent && "text" in widgetContent ? widgetContent.text : "").toContain("CollegeHelper PDF page viewer");
+    const fullscreen = await client.readResource({ uri: "ui://college-helper/pdf-page-fullscreen-v1.html" });
+    expect(fullscreen.contents[0]).toMatchObject({ _meta: { "openai/ui": { availableDisplayModes: ["fullscreen"] } } });
   });
 });

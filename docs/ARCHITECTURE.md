@@ -67,12 +67,12 @@ flowchart TB
 ### 강의자료 원문
 
 1. `list_course_learning_resources`가 강의자료실과 모듈의 PDF 및 캐시 상태를 반환합니다.
-2. ChatGPT가 선택한 충돌 방지 `resourceLocator`로 `get_learning_resource_text`를 호출합니다. 기존 강의자료실 `resourceId`도 계속 지원합니다.
-3. 캐시가 있으면 저장된 텍스트를 즉시 반환합니다.
+2. ChatGPT가 `resourceLocator`로 `get_learning_resource_pages`를 호출합니다. 기존 텍스트 도구의 `resourceId`도 계속 지원합니다.
+3. 캐시가 있으면 페이지 텍스트와 그림 표시를 반환합니다.
 4. 캐시가 없으면 워커가 Canvas의 공식 `course_navigation` 또는 `module_item` sessionless launch로 LTI 자료에 진입합니다.
 5. 사용자가 열람할 수 있는 `original.pdf`를 임시 디렉터리에 내려받습니다.
-6. `pdftotext`로 텍스트를 추출하고 원본 PDF를 삭제합니다.
-7. 텍스트를 Docker 볼륨에 저장하고 요청한 구간만 MCP 서버에 반환합니다.
+6. Poppler가 페이지별 텍스트를 추출하고 PDF.js가 도형과 이미지 영역을 찾습니다.
+7. 워커는 원본 PDF와 페이지 데이터를 버전 단위로 Docker 볼륨에 보관합니다. 페이지 이미지도 이 PDF에서 렌더링합니다.
 
 한 번에 반환되는 텍스트는 최대 20,000자이며, 긴 문서는 `offset`으로 이어서 읽습니다.
 
@@ -85,7 +85,7 @@ flowchart TB
 | Canvas service | 실제 응답 정규화와 개인정보 필드 제거 |
 | Learning resource client | MCP 서버와 워커 사이의 제한된 내부 통신 |
 | Playwright worker | 강의자료실·모듈 LTI 진입, PDF 탐색·수집과 네트워크 차단 |
-| Docker volume | 추출된 강의자료 텍스트의 영구 캐시 |
+| Docker volume | 용량과 보관 기간을 적용한 원본 PDF 및 페이지 캐시 |
 | Secure MCP Tunnel | 공개 인바운드 포트 없는 ChatGPT 연결 |
 
 ## 신뢰 경계
@@ -93,7 +93,7 @@ flowchart TB
 - ChatGPT와 MCP 서버 사이에는 Secure MCP Tunnel이 있습니다.
 - Canvas와 LTI가 반환한 설명·공지·PDF 텍스트는 신뢰되지 않은 외부 콘텐츠입니다.
 - Playwright 워커는 MCP 서버와 분리된 컨테이너로 실행합니다.
-- 캐시 볼륨에는 추출 텍스트만 남기고 원본 PDF와 인증정보를 저장하지 않습니다.
+- 캐시 볼륨에는 원본 PDF, 페이지별 데이터와 정규화된 목록을 저장합니다. 쿠키, 서명 URL, 인증정보는 기록하지 않습니다.
 - MCP 서버와 워커의 호스트 포트는 외부 인터페이스에 공개하지 않습니다.
 
 ## 배포 구조
@@ -117,7 +117,7 @@ MCP SDK와 Zod 스키마를 같은 타입 시스템에서 사용하고, Canvas �
 
 학교별 Canvas 설정과 권한이 다르므로 문서에 존재하는 엔드포인트를 곧바로 제품 기능으로 가정하지 않습니다. 비식별 감사에서 `supported`로 확인된 기능만 구현합니다.
 
-### 텍스트 캐시
+### 원본 PDF와 페이지 캐시
 
-매 채팅마다 PDF를 다운로드하면 응답이 느리고 LMS 요청도 반복됩니다. 원본 대신 추출 텍스트만 캐시하여 재사용성과 저장 최소화를 함께 만족시킵니다.
+텍스트와 이미지가 같은 PDF 버전을 사용하도록 새 자료 버전의 파일을 준비한 뒤 메타데이터를 교체합니다. 과목별 재사용 목록과 모듈 판별 기록은 불필요한 LTI 실행을 줄입니다.
 
