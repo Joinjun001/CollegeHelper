@@ -41,14 +41,14 @@ app.ontoolresult = (result) => {
   updateDisplay = () => {
     const context = app.getHostContext();
     const fullscreen = context?.displayMode === "fullscreen";
-    const showCrop = !fullscreen && crop && region && element.naturalWidth > 0;
-    preview.classList.toggle("fullscreen", fullscreen);
+    const showCrop = crop && region && element.naturalWidth > 0;
+    preview.classList.toggle("fullscreen", fullscreen && !showCrop);
     preview.classList.toggle("cropped", Boolean(showCrop));
     preview.style.aspectRatio = showCrop ? `${element.naturalWidth * region.width} / ${element.naturalHeight * region.height}` : "";
     element.style.width = showCrop ? `${100 / region.width}%` : "";
     element.style.left = showCrop ? `${-100 * region.x / region.width}%` : "";
     element.style.top = showCrop ? `${-100 * region.y / region.height}%` : "";
-    toggleCrop.hidden = !region || fullscreen;
+    toggleCrop.hidden = !region || preferFullscreen;
     toggleCrop.textContent = crop ? "원본 전체 쪽" : "그림 확대";
     expand.hidden = fullscreen || context?.availableDisplayModes?.includes("fullscreen") !== true;
     caption.textContent = `${title} · ${page}/${pageCount}페이지${showCrop ? " · 원본 그림 일부" : ""}${metadata["stale"] === true ? " · 이전 캐시" : ""}`;

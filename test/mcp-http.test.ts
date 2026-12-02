@@ -137,7 +137,7 @@ describe("MCP server", () => {
 
     const tools = await client.listTools();
     const pageImageTool = tools.tools.find((tool) => tool.name === "get_learning_resource_page_image");
-    expect(pageImageTool?._meta).toMatchObject({ ui: { resourceUri: "ui://college-helper/pdf-page-image-v3.html" } });
+    expect(pageImageTool?._meta).toMatchObject({ ui: { resourceUri: "ui://college-helper/pdf-page-image-v4.html" } });
     expect(tools.tools.find((tool) => tool.name === "open_learning_resource_page_fullscreen")?._meta).toMatchObject({
       ui: { resourceUri: "ui://college-helper/pdf-page-fullscreen-v1.html" },
     });

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const legacyWidgetUri = "ui://college-helper/pdf-page-image-v2.html";
-export const pageImageWidgetUri = "ui://college-helper/pdf-page-image-v3.html";
+export const legacyWidgetUris = ["ui://college-helper/pdf-page-image-v2.html", "ui://college-helper/pdf-page-image-v3.html"];
+export const pageImageWidgetUri = "ui://college-helper/pdf-page-image-v4.html";
 export const fullscreenWidgetUri = "ui://college-helper/pdf-page-fullscreen-v1.html";
 
 const pageImageWidgetScript = readFileSync(join(process.cwd(), "public", "page-image-widget.js"), "utf8");
